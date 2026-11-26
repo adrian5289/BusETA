@@ -184,7 +184,7 @@
 'use strict';
 
 /* ================= 設定 ================= */
-var VERSION       = 'v2.16.6';   // 每次改版記得更新
+var VERSION       = 'v2.16.7';   // 每次改版記得更新
 var LOG_API       = 'https://buseta.adrian5289.workers.dev';   // 巴士到站記錄器(估計班次用)
 var PUSH_API      = 'https://kmb-eta-push.adrian5289.workers.dev';   // 出門提醒推送伺服器 (Cloudflare Worker) 網址,例如 https://kmb-eta-push.xxx.workers.dev;留空 = 只喺網頁開住時提醒
 var REFRESH_MS    = 30000;
@@ -821,7 +821,7 @@ function mergeGroups(groups){
 
 /* ================= 預計班次(按記錄器過去記錄) ================= */
 // 有記錄嘅站:實時班次以外,補返由而家起計最少 1 個鐘嘅估計班次
-var LOGGED = { YL292:['68E','68F'], YL255:['E36','A36'], YL369:['968'], YL392:['968'] };
+var LOGGED = { YL292:['68E','68F'], YL255:['E36','A36'], YL369:['968'], YL392:['968'], YL370:['276','276P'], YL364:['76K'] };
 var EST_WINDOW = 60;          // 分鐘
 var pred = {};                // code -> {date, routes}
 function hkDateStr(ms){ return new Date(ms + 8*3600e3).toISOString().slice(0, 10); }

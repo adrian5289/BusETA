@@ -4,13 +4,16 @@ const KMB = 'https://data.etabus.gov.hk/v1/transport/kmb/';
 // 要記錄嘅站同路線;STOPS 未有 ID 嘅站,會用九巴站點清單按站牌編號搵(九巴站名已經冇編號,新站要寫低 ID)
 const STOPS = {
   YL292: 'C187E3771B7032EC', YL255: '8BE58FAD7E9C94C7', YL369: 'C296D9B3313C1F77', YL392: '723EF8D7809D3ADB',
+  YL370: 'D747ADD80335605C', YL364: '4EE417C5EF5FEF4E',
   YL244: '21DA1E33BF580B96', YL242: '6A4B371546D489BF', CW767: '1D8A902219897402', YL236: 'E481F7170B1F6FC3', TY928: 'A39682B5A68D668F'
 };
 const WATCH = {
   YL292: ['68E', '68F'],            // 馬田壆
   YL255: ['E36', 'A36'],            // 康樂路
   YL369: ['968'],                   // 同樂街
-  YL392: ['968']                    // YOHO II
+  YL392: ['968'],                  // YOHO II
+  YL370: ['276', '276P'],           // 元朗同樂街
+  YL364: ['76K']                   // 元朗喜利徑
 };
 
 // 每條線要估計嘅方向(目的地,啱其中一個就得);九巴會同時回傳兩個方向
@@ -19,7 +22,9 @@ const HINT = {
   YL292: { '68E': ['青衣'], '68F': ['元朗公園'] },
   YL255: { E36: AIRPORT, A36: AIRPORT },
   YL369: { '968': ['銅鑼灣'] },
-  YL392: { '968': ['銅鑼灣'] }
+  YL392: { '968': ['銅鑼灣'] },
+  YL370: { '276': ['上水'], '276P': ['上水'] },
+  YL364: { '76K': ['清河'] }
 };
 
 const MATCH_MS = 4 * 60e3;   // 前後兩次見到同一架車,ETA 相差唔超過 4 分鐘
@@ -216,7 +221,7 @@ export default {
         const c = await db.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT date) AS d FROM arrivals').first();
         return json({ arrivals: c.n, days: c.d, lastRun: await getState(db, 'lastRun') });
       }
-      return json({ ok: true, name: 'BusETA 記錄器', try: ['/status', '/run', '/predict?stop=YL292&route=68E,68F', '/predict?stop=YL255&route=E36,A36', '/predict?stop=YL369&route=968', '/predict?stop=YL392&route=968'] });
+      return json({ ok: true, name: 'BusETA 記錄器', try: ['/status', '/run', '/predict?stop=YL292&route=68E,68F', '/predict?stop=YL255&route=E36,A36', '/predict?stop=YL369&route=968', '/predict?stop=YL392&route=968', '/predict?stop=YL370&route=276,276P', '/predict?stop=YL364&route=76K'] });
     } catch (e) {
       return json({ error: String(e && e.message || e) }, 500);
     }
