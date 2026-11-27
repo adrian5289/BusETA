@@ -53,8 +53,8 @@
   .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
   .seg button{border:0;border-radius:10px;padding:8px 4px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
   .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
-  .stop-name{font-size:16px;font-weight:700;margin:12px 0 6px}
-  .stop-name:first-of-type{margin-top:0}
+  .predict-stop + .predict-stop{border-top:1px solid var(--line)}
+  .stop-name{font-size:16px;font-weight:700;padding:10px 0;cursor:pointer}
   .route{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
   .rno{border:1.5px solid var(--accent);color:var(--accent);border-radius:7px;padding:1px 7px;font-weight:700;font-size:14px}
   .dest{font-size:13px;color:var(--sub)}
@@ -130,7 +130,7 @@ var STOPS = [
   { code:'YL364', name:'元朗喜利徑', routes:['76K'] }
 ];
 var HK = 8 * 3600e3;
-var day = (function(){ var d = new Date(Date.now() + HK + 864e5).getUTCDay(); return d===0 ? 'H' : d===6 ? 'S' : 'W'; })();   // 預設睇聽日
+var day = (function(){ var d = new Date(Date.now() + HK).getUTCDay(); return d===0 ? 'H' : d===6 ? 'S' : 'W'; })();   // 預設睇香港時間今日
 var last = null;
 
 function $(id){ return document.getElementById(id); }
@@ -177,9 +177,11 @@ function showStatus(s, home){
 
 function showPredict(results){
   lastResults = results;
+  var expanded = new Set(Array.from($('predict').querySelectorAll('details[open]'), function(el){ return el.dataset.stop; }));
   $('predict').innerHTML = STOPS.map(function(s, i){
     var out = results[i];
-    return '<div class="stop-name">' + s.name + ' <span class="dest">' + s.code + '</span></div>' + s.routes.map(function(r){
+    return '<details class="predict-stop" data-stop="' + s.code + '"' + (expanded.has(s.code) ? ' open' : '') + '><summary class="stop-name">' +
+      esc(s.name) + ' <span class="dest">' + s.code + '</span></summary>' + s.routes.map(function(r){
       var p = out && out.routes && out.routes[r];
       var times = p && p.slots && p.slots.length
         ? p.slots.map(function(x, j){
@@ -189,7 +191,7 @@ function showPredict(results){
         : '<span class="none">' + (p ? '資料未夠（用咗 ' + p.days + ' 日記錄）' : '載入失敗') + '</span>';
       return '<div class="route"><span class="rno">' + r + '</span>' + (p && p.dest ? '<span class="dest">往 ' + esc(p.dest) + '</span>' : '') +
              '<div class="times">' + times + '</div></div>';
-    }).join('');
+    }).join('') + '</details>';
   }).join('');
 }
 

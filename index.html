@@ -172,7 +172,7 @@
 </header>
 <div id="ptr"></div>
 <main class="wrap">
-  <div class="search" id="search"><input id="q" type="search" inputmode="numeric" enterkeyhint="search" autocomplete="off" placeholder="🔍 搜聽日班次，例如打 1700" aria-label="搜尋聽日班次"><div id="sres"></div></div>
+  <div class="search" id="search"><input id="q" type="search" inputmode="numeric" enterkeyhint="search" autocomplete="off" placeholder="🔍" aria-label="搜尋聽日班次"><div id="sres"></div></div>
   <div id="content"></div>
   <div class="foot"><button class="bark-link" id="barkset"></button><br>數據來源：KMB / LWB 開放數據、港鐵開放數據<br><span id="ver"></span></div>
   <div id="modal"></div>
@@ -184,7 +184,7 @@
 'use strict';
 
 /* ================= 設定 ================= */
-var VERSION       = 'v2.16.7';   // 每次改版記得更新
+var VERSION       = 'v2.16.8';   // 每次改版記得更新
 var LOG_API       = 'https://buseta.adrian5289.workers.dev';   // 巴士到站記錄器(估計班次用)
 var PUSH_API      = 'https://kmb-eta-push.adrian5289.workers.dev';   // 出門提醒推送伺服器 (Cloudflare Worker) 網址,例如 https://kmb-eta-push.xxx.workers.dev;留空 = 只喺網頁開住時提醒
 var REFRESH_MS    = 30000;
@@ -837,27 +837,37 @@ function loadPred(code){
 }
 // 估計班次:用每班最早嘅記錄時間;跳過同實時班次相差 4 分鐘以內嘅
 function estRows(card, routes, live){
-  var p = pred[card.code]; if(!p || DEMO) return [];
+  if(DEMO) return [];
+  var p = pred[card.code], upstream = card.code === 'YL392' ? pred.YL369 : null;
   var now = Date.now(), until = now + EST_WINDOW*60000, out = [];
   routes.forEach(function(r){
-    var rp = p.routes[r]; if(!rp || !rp.slots) return;
     // 九巴已經列出嘅最後一班之後先補估計(之前嗰啲應該就係實時嗰幾班)
     var after = live.filter(function(x){ return x.route === r; }).reduce(function(m, x){ return Math.max(m, x.t + 4*60000); }, now);
-    rp.slots.forEach(function(sl){
-      var hhmm = (sl.min || sl.t).split(':'), d = new Date(now);
-      d.setHours(+hhmm[0], +hhmm[1], 0, 0);
-      var t = d.getTime();
-      if(t < now - 12*3600e3) t += 864e5;   // 過咗午夜
-      if(t <= after || t > until) return;
-      if(live.some(function(x){ return (x.route || r) === r && Math.abs(x.t - t) <= 4*60000; })) return;
-      out.push({ t:t, route:r });
-    });
+    function addSlots(source, offset){
+      var rp = source && source.routes[r];
+      (rp && rp.slots || []).forEach(function(sl){
+        var hhmm = (sl.min || sl.t).split(':'), d = new Date(now);
+        d.setHours(+hhmm[0], +hhmm[1], 0, 0);
+        var t = d.getTime() + offset*60000;
+        if(t < now - 12*3600e3) t += 864e5;   // 過咗午夜
+        if(t <= after || t > until) return;
+        if(live.some(function(x){ return (x.route || r) === r && Math.abs(x.t - t) <= 4*60000; })) return;
+        out.push({ t:t, route:r, upstream:offset > 0 });
+      });
+    }
+    var count = out.length;
+    addSlots(p, 0);
+    // YOHO II 記錄未夠時，用上游同樂街嘅 968 班次加兩站之間嘅預計車程
+    if(out.length === count && upstream && r === ARRIVE.route){
+      addSlots(upstream, ARRIVE.mins.YL369 - ARRIVE.mins.YL392);
+    }
   });
   return out.sort(function(a, b){ return a.t - b.t; });
 }
 function estHtml(card, list, showTag){
   if(!list.length) return '';
-  return '<div class="est-h">預計班次（按過去記錄）</div>' + list.map(function(x){
+  var source = list.some(function(x){ return x.upstream; }) ? '按同樂街過去記錄推算' : '按過去記錄';
+  return '<div class="est-h">預計班次（' + source + '）</div>' + list.map(function(x){
     var left = minsTo(x.t), buf = card.buffer || 0, slack = left - buf;
     return '<div class="eta-row est"><div class="when"><div class="arr">' + (showTag ? '<span class="rno tag">' + esc(x.route) + '</span>' : '') +
            '約 ' + hm(x.t) + '<small>預計</small></div>' +
@@ -988,7 +998,18 @@ function kmbCard(card){
     });
     var estRoutes = (g.merged ? g.heads.map(function(x){ return x.route; }) : [g.route])
       .filter(function(r){ return (LOGGED[card.code] || []).indexOf(r) >= 0; });
-    if(estRoutes.length) h += estHtml(card, estRows(card, estRoutes, g.times.map(function(x){ return { t:x.t, route:x.route || g.route }; })), g.merged);
+    if(estRoutes.length){
+      var estimates = estRows(card, estRoutes, g.times.map(function(x){ return { t:x.t, route:x.route || g.route }; }));
+      h += estHtml(card, estimates, g.merged);
+      var history = pred[card.code];
+      if(!DEMO && (card.code === 'YL370' || card.code === 'YL364') && history){
+        var insufficient = estRoutes.filter(function(r){
+          var route = history.routes[r];
+          return route && (!route.slots || !route.slots.length);
+        });
+        if(insufficient.length) h += '<div class="est-h">' + esc(insufficient.join('、')) + ' 暫未有足夠記錄估計班次</div>';
+      }
+    }
     h += '</div>';
   });
   if(st.lastOk && !stale) h += '<div class="upd">更新於 ' + new Date(st.lastOk).toLocaleTimeString('en-GB') + '</div>';
